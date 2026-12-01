@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The workflow only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        env: [nix, no-nix]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Downloads plus the pre-compiled plutus-metatheory (several minutes to rebuild).
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            .tools/cache
+            .tools/agda
+          key: tools-${{ runner.os }}-${{ hashFiles('scripts/setup.py') }}
+
+      - if: matrix.env == 'nix'
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      # Caches the Nix store paths the dev shell builds or downloads, in the GitHub Actions cache.
+      - if: matrix.env == 'nix'
+        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+      - if: matrix.env == 'nix'
+        run: |
+          nix develop --command python3 -m py_compile scripts/setup.py scripts/run.py
+          nix develop --command bash -c 'cd offchain && npx tsc -p .'
+          nix develop --command python3 scripts/run.py --certify-agda
+
+      - if: matrix.env == 'no-nix'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - if: matrix.env == 'no-nix'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - if: matrix.env == 'no-nix'
+        run: |
+          python3 scripts/setup.py
+          python3 scripts/run.py --certify-agda
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: out-${{ matrix.env }}-${{ matrix.os }}
+          path: out/
+          if-no-files-found: ignore
