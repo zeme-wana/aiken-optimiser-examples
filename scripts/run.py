@@ -39,6 +39,9 @@ VALIDATORS_DIRECTORY = ONCHAIN_DIRECTORY / "validators"
 RAW_BLUEPRINT = ONCHAIN_DIRECTORY / "plutus.json"
 OPTIMISED_BLUEPRINT = ONCHAIN_DIRECTORY / "plutus.optimized.json"
 OFFCHAIN_DIRECTORY = REPOSITORY_ROOT / "offchain"
+# Written only after `npm ci` succeeds, so a failed or interrupted install
+# (which can leave a partial node_modules) is never mistaken for a complete one.
+NPM_INSTALL_COMPLETE_STAMP = OFFCHAIN_DIRECTORY / "node_modules" / ".npm-ci-complete"
 OUTPUT_DIRECTORY = REPOSITORY_ROOT / "out"
 FIXTURES_DIRECTORY = OUTPUT_DIRECTORY / "fixtures"
 CERTIFICATES_DIRECTORY = OUTPUT_DIRECTORY / "certificates"
@@ -189,9 +192,12 @@ def check_tools_are_installed(options: Options) -> None:
 
 
 def install_offchain_dependencies_if_missing() -> None:
-    if not (OFFCHAIN_DIRECTORY / "node_modules").is_dir():
-        log_step("offchain: npm ci")
-        run_command(NPM_CLEAN_INSTALL, working_directory=OFFCHAIN_DIRECTORY)
+    if NPM_INSTALL_COMPLETE_STAMP.exists():
+        return
+    log_step("offchain: npm ci")
+    shutil.rmtree(OFFCHAIN_DIRECTORY / "node_modules", ignore_errors=True)
+    run_command(NPM_CLEAN_INSTALL, working_directory=OFFCHAIN_DIRECTORY)
+    NPM_INSTALL_COMPLETE_STAMP.touch()
 
 
 # --- 1. build and test ----------------------------------------------------------------

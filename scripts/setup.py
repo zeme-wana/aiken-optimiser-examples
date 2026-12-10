@@ -125,6 +125,9 @@ AGDA_DATA_DIRECTORY = AGDA_HOME / "data"
 AGDA_LIBRARIES_FILE = AGDA_HOME / "libraries"
 PRECOMPILED_STAMP = AGDA_HOME / ".precompiled"
 OFFCHAIN_DIRECTORY = REPOSITORY_ROOT / "offchain"
+# Written only after `npm ci` succeeds, so a failed or interrupted install
+# (which can leave a partial node_modules) is never mistaken for a complete one.
+NPM_INSTALL_COMPLETE_STAMP = OFFCHAIN_DIRECTORY / "node_modules" / ".npm-ci-complete"
 
 # `npm ci` installs exactly what package-lock.json pins (checked against its
 # integrity hashes). --ignore-scripts stops dependencies from running their own
@@ -240,7 +243,10 @@ def install_uplc(download: Download) -> None:
 def install_offchain_dependencies() -> None:
     node_modules = OFFCHAIN_DIRECTORY / "node_modules"
     lock_file = OFFCHAIN_DIRECTORY / "package-lock.json"
-    is_up_to_date = node_modules.is_dir() and node_modules.stat().st_mtime >= lock_file.stat().st_mtime
+    is_up_to_date = (
+        NPM_INSTALL_COMPLETE_STAMP.exists()
+        and NPM_INSTALL_COMPLETE_STAMP.stat().st_mtime >= lock_file.stat().st_mtime
+    )
     if is_up_to_date:
         log_success("off-chain npm dependencies")
         return
@@ -252,7 +258,7 @@ def install_offchain_dependencies() -> None:
         stdout=subprocess.DEVNULL,
         check=True,
     )
-    node_modules.touch()  # mark it newer than package-lock.json
+    NPM_INSTALL_COMPLETE_STAMP.touch()  # newer than package-lock.json
 
 
 def install_agda(download: Download) -> None:

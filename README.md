@@ -5,7 +5,7 @@ End-to-end [Aiken](https://aiken-lang.org) smart-contract examples you can run w
 - **On-chain**: an Aiken validator plus unit tests (`aiken check`).
 - **Off-chain**: a full transaction scenario (lock/unlock, mint/burn, and transactions that must be rejected) built with [Lucid Evolution](https://github.com/Anastasia-Labs/lucid-evolution). It runs against an in-process ledger emulator, so you don't need a node, keys or a faucet.
 - **Optimisation**: the Aiken blueprint is put through the Plutus [`uplc`](https://plutus.cardano.intersectmbo.org/docs/uplc-cli-tool) optimiser. Raw and optimised scripts are compared on size, on budget per validator, and on fees over the whole scenario.
-- **Certification**: `uplc optimise --certify` checks every optimiser pass against its Agda formalisation and writes an Agda certificate. Agda then type-checks that certificate.
+- **Certification**: `uplc optimise --certify` writes an Agda certificate for every optimiser pass that has a certifier. Passes without one yet (currently Case-of-Case, Constant Folding and Hoist Polymorphic Builtins) are listed in the report but not certified; set `CERTIFIED_ONLY=1` to skip them. With `--certify-agda`, Agda then type-checks the certificate; without it, the certificate is generated but not checked.
 
 | example | kind | what it shows |
 |---|---|---|
